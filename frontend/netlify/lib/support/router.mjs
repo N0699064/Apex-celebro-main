@@ -6,6 +6,7 @@ import {
 import { createSupport, HttpError, publicUser, STATUSES, PRIORITIES, CATEGORIES } from './core.mjs';
 import { recordPageView, visitorStats } from './analytics.mjs';
 import { notifyNewTicket, notifyClientReply } from './notify.mjs';
+import { setupAccounts } from './setup-config.mjs';
 
 const PREFIXES = ['/api/support', '/.netlify/functions/support-api'];
 const MAX_BODY = 6 * 1024 * 1024;
@@ -59,6 +60,7 @@ export function createHandler({ store, env = process.env, now = () => Date.now()
         return json(200, {
           configured: !!secret, setupRequired: !!secret && !(await support.superAdminExists()),
           statuses: STATUSES, priorities: PRIORITIES, categories: CATEGORIES,
+          setupAccounts: setupAccounts(env),
         });
       }
 
@@ -107,7 +109,14 @@ export function createHandler({ store, env = process.env, now = () => Date.now()
           await support.log(null, 'setup.failed', { details: 'wrong setup token', ...reqInfo });
           throw new HttpError(403, 'That setup token is wrong.');
         }
-        return signIn(await support.setupFirstAdmin({ email: b.email, name: b.name, password: b.password }, reqInfo), 201);
+        const defaults = setupAccounts(env);
+        const out = await support.setupFirstAdmin({
+          admin: { email: b.admin?.email || defaults.admin.email, name: b.admin?.name || defaults.admin.name, password: b.admin?.password },
+          // Agents that aren't sent get the configured email but no password, so setup refuses
+          // rather than silently creating the super admin alone.
+          agents: (Array.isArray(b.agents) ? b.agents : defaults.agents.map(() => ({}))).map((a, i) => ({ email: a.email || defaults.agents[i]?.email, name: a.name || defaults.agents[i]?.name, password: a.password })),
+        }, reqInfo);
+        return signIn(out.admin, 201);
       }
 
       if (!me) throw new HttpError(401, 'Please sign in.');
@@ -118,14 +127,14 @@ export function createHandler({ store, env = process.env, now = () => Date.now()
       }
       if (route('POST', 'tickets')) {
         const ticket = await support.createTicket(me, await readJson(req), reqInfo);
-        await notifyNewTicket(env, ticket);
+        await notifyNewTicket(env, ticket, support);
         return json(201, { ticket });
       }
       if (route('GET', 'tickets', '*')) return json(200, await support.getTicketWithMessages(me, parts[1]));
       if (route('POST', 'tickets', '*', 'messages')) {
         const b = await readJson(req);
         const out = await support.addMessage(me, parts[1], { body: b.body, internal: !!b.internal, attachment: b.attachment || null }, reqInfo);
-        if (me.role !== 'client' && !out.message.internal) await notifyClientReply(env, out.ticket);
+        if (me.role !== 'client' && !out.message.internal) await notifyClientReply(env, out.ticket, support);
         return json(201, out);
       }
       if (route('POST', 'tickets', '*', 'assign')) {

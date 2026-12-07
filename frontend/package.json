@@ -71,7 +71,8 @@
     "test": "craco test",
     "test:support": "node --test netlify/tests/support.test.mjs",
     "support:dev": "node scripts/support-dev-server.mjs",
-    "support:create-admin": "node scripts/support-create-admin.mjs"
+    "support:create-admin": "node scripts/support-create-admin.mjs",
+    "support:setup": "node scripts/support-create-admin.mjs"
   },
   "browserslist": {
     "production": [

@@ -80,9 +80,20 @@ export function createFileStore(dir) {
   };
 }
 
-export async function createNetlifyStore(options = {}) {
+// Netlify Blobs site stores are shared by every deploy of a site, previews included. To keep
+// test data and test accounts out of production, only the production context uses
+// "apex-support"; other contexts use "apex-support-<context>" (for example
+// "apex-support-deploy-preview"). SUPPORT_STORE_NAME overrides this.
+export function supportStoreName(env = process.env) {
+  if (env.SUPPORT_STORE_NAME) return env.SUPPORT_STORE_NAME;
+  const context = env.CONTEXT || '';
+  if (!context || context === 'production') return STORE_NAME;
+  return `${STORE_NAME}-${context.replace(/[^a-z0-9-]/gi, '-')}`;
+}
+
+export async function createNetlifyStore(options = {}, env = process.env) {
   const { getStore } = await import('@netlify/blobs');
-  const store = getStore({ name: STORE_NAME, consistency: 'strong', ...options });
+  const store = getStore({ name: supportStoreName(env), consistency: 'strong', ...options });
   return {
     kind: 'netlify',
     async getJSON(key) { return (await store.get(key, { type: 'json' })) ?? null; },
@@ -111,7 +122,7 @@ export async function getSupportStore(env = process.env) {
     const opts = env.NETLIFY_SITE_ID && env.NETLIFY_AUTH_TOKEN && !env.NETLIFY_BLOBS_CONTEXT
       ? { siteID: env.NETLIFY_SITE_ID, token: env.NETLIFY_AUTH_TOKEN }
       : {};
-    cached = await createNetlifyStore(opts);
+    cached = await createNetlifyStore(opts, env);
   }
   return cached;
 }

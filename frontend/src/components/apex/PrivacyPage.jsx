@@ -46,6 +46,20 @@ const PrivacyPage = () => (
     <Section heading="Data retention & security">
       <p>We retain submissions only as long as needed to evaluate and follow up on your inquiry, and we apply reasonable safeguards to protect them. You may request deletion of your data at any time.</p>
     </Section>
+    <Section heading="Support portal accounts and tickets">
+      <p>If you use our support portal at /support, we store the details you give us when you create an account: your name, email address and, if you add it, your business name. Your password is stored only as a secure one-way hash, so we can’t read it. We also store the tickets you open, including the subject, category, priority, description, your messages with our support team, and any files you attach, so we can help you and keep a record of the conversation.</p>
+      <p>We use this information only to provide support. Only you and our support team can see your tickets.</p>
+    </Section>
+    <Section heading="Visitor counting">
+      <p>We count how many people visit our website using our own, privacy-friendly system. It doesn’t use cookies and doesn’t use any third-party analytics service. For each visit we record the page viewed, the date and time, and the country (from our hosting provider’s location data).</p>
+      <p>To count unique visitors without identifying you, we create a scrambled code from your IP address, browser type and a secret that changes every day. We don’t store your IP address for visitor counting, and the code can’t be used to follow you from one day to the next. We automatically filter out bots and crawlers. If your browser sends a Do Not Track or Global Privacy Control signal, we don’t count your visit.</p>
+    </Section>
+    <Section heading="Activity logs">
+      <p>For security and accountability, our support portal keeps a log of important actions, such as sign-ins, tickets being created or assigned, status changes and account changes. Each entry records the time, who did it, the action, a partly hidden IP address (the last part is removed) and the country.</p>
+    </Section>
+    <Section heading="How long we keep support data">
+      <p>We keep support accounts, tickets and their attachments for as long as your account is active and for up to 24 months after it’s closed or the ticket is resolved, unless you ask us to delete them sooner. Visitor counts are kept for up to 13 months and activity log entries for up to 12 months.</p>
+    </Section>
     <Section heading="Contact">
       <p>Questions about this policy? Email <a href="mailto:ceo@apexcerebro.co.uk" className="text-brand-600 font-semibold">ceo@apexcerebro.co.uk</a>.</p>
     </Section>

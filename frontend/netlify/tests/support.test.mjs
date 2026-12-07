@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createMemoryStore } from '../lib/support/store.mjs';
 import { createHandler } from '../lib/support/router.mjs';
 import { botReason } from '../lib/support/analytics.mjs';
+import { supportStoreName } from '../lib/support/store.mjs';
+import { setupAccounts } from '../lib/support/setup-config.mjs';
 
 const SECRET = 'x'.repeat(40);
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -27,7 +29,7 @@ function harness(env = {}) {
 
 async function world() {
   const h = harness();
-  const admin = await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', email: 'boss@apex.test', name: 'Boss', password: PASS } });
+  const admin = await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', admin: { email: 'boss@apex.test', name: 'Boss', password: PASS }, agents: [] } });
   assert.equal(admin.status, 201);
   const mk = async (email, name) => {
     const r = await h.call('POST', '/admin/users', { cookie: admin.cookie, body: { email, name, password: PASS, role: 'agent' } });
@@ -45,9 +47,61 @@ async function world() {
 
 test('setup token is required and setup only works once', async () => {
   const h = harness();
-  assert.equal((await h.call('POST', '/setup', { body: { token: 'wrong', email: 'x@y.test', name: 'X', password: PASS } })).status, 403);
-  assert.equal((await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', email: 'x@y.test', name: 'X', password: PASS } })).status, 201);
-  assert.equal((await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', email: 'z@y.test', name: 'Z', password: PASS } })).status, 409);
+  const body = (email) => ({ token: 'setup-token-123456789', admin: { email, name: 'X', password: PASS }, agents: [] });
+  assert.equal((await h.call('POST', '/setup', { body: { ...body('x@y.test'), token: 'wrong' } })).status, 403);
+  assert.equal((await h.call('POST', '/setup', { body: body('x@y.test') })).status, 201);
+  assert.equal((await h.call('POST', '/setup', { body: body('z@y.test') })).status, 409);
+});
+
+test('one setup run creates the super admin and support engineer with the configured emails', async () => {
+  const h = harness();
+  const cfg = await h.call('GET', '/config');
+  assert.equal(cfg.body.setupAccounts.admin.email, 'ceo@apexcerebro.co.uk');
+  assert.deepEqual(cfg.body.setupAccounts.agents.map((a) => a.email), ['jeff4conrad@hotmail.com']);
+
+  const res = await h.call('POST', '/setup', {
+    body: {
+      token: 'setup-token-123456789',
+      admin: { password: PASS },
+      agents: [{ password: 'agent-password-77' }],
+    },
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.user.email, 'ceo@apexcerebro.co.uk');
+  assert.equal(res.body.user.role, 'super_admin');
+  assert.equal((await h.call('POST', '/auth/login', { body: { email: 'CEO@apexcerebro.co.uk', password: PASS, portal: 'admin' } })).status, 200);
+  const agent = await h.call('POST', '/auth/login', { body: { email: 'jeff4conrad@hotmail.com', password: 'agent-password-77', portal: 'agent' } });
+  assert.equal(agent.status, 200);
+  assert.equal(agent.body.user.role, 'agent');
+  // Locked after first use, even with the right token.
+  assert.equal((await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', admin: { email: 'other@x.test', password: PASS } } })).status, 409);
+});
+
+test('setup env overrides change the default emails', async () => {
+  const h = harness({ SUPPORT_ADMIN_EMAIL: 'owner@example.com', SUPPORT_AGENT_EMAILS: 'eng1@example.com, eng2@example.com' });
+  const cfg = await h.call('GET', '/config');
+  assert.equal(cfg.body.setupAccounts.admin.email, 'owner@example.com');
+  assert.deepEqual(cfg.body.setupAccounts.agents.map((a) => a.email), ['eng1@example.com', 'eng2@example.com']);
+  assert.equal(setupAccounts({}).admin.email, 'ceo@apexcerebro.co.uk');
+});
+
+test('a bad agent password leaves no accounts and setup unlocked', async () => {
+  const h = harness();
+  const res = await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', admin: { password: PASS }, agents: [{ password: 'short' }] } });
+  assert.equal(res.status, 400);
+  assert.equal((await h.call('GET', '/config')).body.setupRequired, true);
+  assert.equal((await h.call('POST', '/auth/login', { body: { email: 'ceo@apexcerebro.co.uk', password: PASS, portal: 'admin' } })).status, 401);
+  // Omitting the agent list entirely must not skip the configured support engineer.
+  const res2 = await h.call('POST', '/setup', { body: { token: 'setup-token-123456789', admin: { password: PASS } } });
+  assert.equal(res2.status, 400);
+  assert.equal((await h.call('GET', '/config')).body.setupRequired, true);
+});
+
+test('deploy previews use a separate blobs store from production', () => {
+  assert.equal(supportStoreName({}), 'apex-support');
+  assert.equal(supportStoreName({ CONTEXT: 'production' }), 'apex-support');
+  assert.equal(supportStoreName({ CONTEXT: 'deploy-preview' }), 'apex-support-deploy-preview');
+  assert.equal(supportStoreName({ CONTEXT: 'branch-deploy' }), 'apex-support-branch-deploy');
 });
 
 test('each sign-in page only accepts its own role', async () => {

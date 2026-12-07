@@ -104,7 +104,6 @@ export function createSupport({ store, now = () => Date.now() }) {
     };
     await store.setJSON(`users/${user.id}`, user);
     await store.setJSON(emailKey(e), { id: user.id });
-    if (role === 'super_admin') await store.setJSON('meta/super-admin-exists', { at: user.createdAt });
     return user;
   }
 
@@ -155,14 +154,44 @@ export function createSupport({ store, now = () => Date.now() }) {
   }
 
   async function superAdminExists() {
-    return !!(await store.getJSON('meta/super-admin-exists'));
+    if (await store.getJSON('meta/super-admin-exists')) return true;
+    // Accounts created before the lock existed, or by an admin, still count.
+    const found = (await listUsers()).some((u) => u.role === 'super_admin');
+    if (found) await store.setJSON('meta/super-admin-exists', { at: iso(now()), backfilled: true });
+    return found;
   }
 
-  async function setupFirstAdmin(input, req = {}) {
+  // One-time setup: creates the super admin and the support engineer(s) together.
+  // { admin: { email, name, password }, agents: [{ email, name, password }] }
+  // Everything is validated before anything is written, so a bad password or duplicate email
+  // leaves no half-finished setup behind. The setup lock is written last.
+  async function setupFirstAdmin({ admin = {}, agents = [] } = {}, req = {}) {
     if (await superAdminExists()) throw new HttpError(409, 'Setup has already been completed.');
-    const user = await createUser({ ...input, role: 'super_admin' });
-    await log(user, 'setup.super_admin_created', { target: user.email, ...req });
-    return user;
+    const planned = [{ ...admin, role: 'super_admin' }, ...agents.map((a) => ({ ...a, role: 'agent' }))].map((p) => ({
+      email: normEmail(p.email), name: text(p.name, 80), password: p.password, role: p.role,
+    }));
+    const seen = new Set();
+    for (const [i, p] of planned.entries()) {
+      const who = p.role === 'super_admin' ? 'the super admin' : `support engineer ${i}`;
+      if (!validEmail(p.email)) bad(`Enter a valid email address for ${who}.`);
+      if (!p.name) p.name = p.email;
+      const problem = passwordProblem(p.password);
+      if (problem) bad(`Password for ${p.email}: ${problem}`);
+      if (seen.has(p.email)) bad('Each setup account needs a different email address.');
+      seen.add(p.email);
+      // eslint-disable-next-line no-await-in-loop
+      if (await findByEmail(p.email)) throw new HttpError(409, `An account with the email ${p.email} already exists.`);
+    }
+    const created = [];
+    for (const p of planned) {
+      // eslint-disable-next-line no-await-in-loop
+      const user = await createUser(p);
+      // eslint-disable-next-line no-await-in-loop
+      await log(user, 'setup.account_created', { target: user.email, details: `role ${user.role}`, ...req });
+      created.push(user);
+    }
+    await store.setJSON('meta/super-admin-exists', { at: iso(now()) });
+    return { admin: created[0], agents: created.slice(1) };
   }
 
   async function adminCreateUser(actor, input, req = {}) {

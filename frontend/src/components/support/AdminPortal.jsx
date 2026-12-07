@@ -25,7 +25,8 @@ const ACTION_LABEL = {
   'auth.signup': 'Client signed up', 'auth.login': 'Signed in', 'auth.login_failed': 'Failed sign-in', 'auth.logout': 'Signed out',
   'ticket.created': 'Ticket created', 'ticket.assigned': 'Ticket assigned', 'ticket.unassigned': 'Ticket released',
   'ticket.status_changed': 'Status changed', 'ticket.message': 'Message sent', 'ticket.note': 'Internal note', 'ticket.attachment': 'File attached',
-  'admin.user_created': 'Account created', 'admin.user_updated': 'Account changed', 'setup.super_admin_created': 'First super admin created', 'setup.failed': 'Failed setup attempt',
+  'admin.user_created': 'Account created', 'admin.user_updated': 'Account changed', 'setup.super_admin_created': 'First super admin created', 'setup.account_created': 'Setup account created', 'setup.failed': 'Failed setup attempt',
+  'email.sent': 'Email alert sent', 'email.failed': 'Email alert failed', 'email.skipped': 'Email alert skipped',
 };
 const ACTION_TONE = (a) => (a.includes('failed') ? 'bg-red-50 text-red-700' : a.startsWith('admin') || a.startsWith('setup') ? 'bg-violet-50 text-violet-700' : a.startsWith('ticket') ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600');
 
