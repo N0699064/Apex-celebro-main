@@ -16,6 +16,12 @@
   node_bundler = "esbuild"
   included_files = ["public/apex-mark-white.png"]
 
+# Support portal API (netlify/functions/support-api.mjs). Must come before the SPA fallback.
+[[redirects]]
+  from = "/api/support/*"
+  to = "/.netlify/functions/support-api/:splat"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

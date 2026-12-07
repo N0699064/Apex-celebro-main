@@ -47,6 +47,7 @@ const Footer = () => {
               <li><button onClick={() => navigate('/faq')} className="hover:text-brand-300 transition-colors">FAQ</button></li>
               <li><button onClick={goPricing} className="hover:text-brand-300 transition-colors">Pricing</button></li>
               <li><button onClick={() => navigate('/contact')} className="hover:text-brand-300 transition-colors">Contact</button></li>
+              <li><button onClick={() => navigate('/support')} className="hover:text-brand-300 transition-colors" data-testid="footer-support-link">Support</button></li>
               <li><a href="mailto:ceo@apexcerebro.co.uk" className="flex items-center gap-2 hover:text-brand-300 transition-colors"><Mail size={15} /> ceo@apexcerebro.co.uk</a></li>
             </ul>
           </div>
@@ -57,6 +58,7 @@ const Footer = () => {
           <div className="flex gap-6">
             <button onClick={() => navigate('/privacy')} className="hover:text-white transition-colors">Privacy Policy</button>
             <button onClick={() => navigate('/terms')} className="hover:text-white transition-colors">Terms</button>
+            <button onClick={() => navigate('/support')} className="hover:text-white transition-colors">Support</button>
           </div>
         </div>
       </div>
