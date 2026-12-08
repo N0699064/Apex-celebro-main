@@ -5,6 +5,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
     "@hookform/resolvers": "5.0.1",
+    "@netlify/blobs": "^8.2.0",
     "@radix-ui/react-accordion": "1.2.8",
     "@radix-ui/react-alert-dialog": "1.1.11",
     "@radix-ui/react-aspect-ratio": "1.1.4",
@@ -67,7 +68,11 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "test:support": "node --test netlify/tests/support.test.mjs",
+    "support:dev": "node scripts/support-dev-server.mjs",
+    "support:create-admin": "node scripts/support-create-admin.mjs",
+    "support:setup": "node scripts/support-create-admin.mjs"
   },
   "browserslist": {
     "production": [

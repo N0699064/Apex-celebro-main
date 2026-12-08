@@ -1,1 +1,2 @@
+/api/support/*  /.netlify/functions/support-api/:splat  200
 /*    /index.html   200
