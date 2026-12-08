@@ -8,9 +8,17 @@
 import { getSupportStore } from '../lib/support/store.mjs';
 import { createHandler } from '../lib/support/router.mjs';
 
-let handler;
+const handlers = new Map();
+
+// The hostname can come from the URL or, behind Netlify's proxy, the forwarded-host header.
+function requestHostname(req) {
+  const fwd = req.headers.get('x-forwarded-host');
+  if (fwd) return fwd.split(',')[0].trim();
+  try { return new URL(req.url).hostname; } catch { return ''; }
+}
 
 export default async (req, context) => {
-  if (!handler) handler = createHandler({ store: await getSupportStore(), env: process.env });
-  return handler(req, context);
+  const host = requestHostname(req);
+  if (!handlers.has(host)) handlers.set(host, createHandler({ store: await getSupportStore(process.env, host), env: process.env }));
+  return handlers.get(host)(req, context);
 };

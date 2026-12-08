@@ -97,11 +97,14 @@ test('a bad agent password leaves no accounts and setup unlocked', async () => {
   assert.equal((await h.call('GET', '/config')).body.setupRequired, true);
 });
 
-test('deploy previews use a separate blobs store from production', () => {
-  assert.equal(supportStoreName({}), 'apex-support');
-  assert.equal(supportStoreName({ CONTEXT: 'production' }), 'apex-support');
-  assert.equal(supportStoreName({ CONTEXT: 'deploy-preview' }), 'apex-support-deploy-preview');
-  assert.equal(supportStoreName({ CONTEXT: 'branch-deploy' }), 'apex-support-branch-deploy');
+test('deploy previews and branch deploys use a separate blobs store from production (by hostname)', () => {
+  assert.equal(supportStoreName({}, 'apexcerebro.co.uk'), 'apex-support');
+  assert.equal(supportStoreName({}, 'deft-selkie-2c3639.netlify.app'), 'apex-support');
+  assert.equal(supportStoreName({}, 'main--deft-selkie-2c3639.netlify.app'), 'apex-support');
+  assert.equal(supportStoreName({}, ''), 'apex-support');
+  assert.equal(supportStoreName({}, 'deploy-preview-1--deft-selkie-2c3639.netlify.app'), 'apex-support-deploy-preview');
+  assert.equal(supportStoreName({}, 'feature-x--deft-selkie-2c3639.netlify.app'), 'apex-support-branch-deploy');
+  assert.equal(supportStoreName({ SUPPORT_STORE_NAME: 'custom' }, 'deploy-preview-1--x.netlify.app'), 'custom');
 });
 
 test('each sign-in page only accepts its own role', async () => {

@@ -80,20 +80,25 @@ export function createFileStore(dir) {
   };
 }
 
-// Netlify Blobs site stores are shared by every deploy of a site, previews included. To keep
-// test data and test accounts out of production, only the production context uses
-// "apex-support"; other contexts use "apex-support-<context>" (for example
-// "apex-support-deploy-preview"). SUPPORT_STORE_NAME overrides this.
-export function supportStoreName(env = process.env) {
+// Netlify Blobs site stores are shared by every deploy of a site, previews included, and the
+// build-time CONTEXT variable is not available to functions at runtime. So the store is chosen
+// per request from the hostname the request came in on:
+//   deploy-preview-N--<site>.netlify.app  -> apex-support-deploy-preview
+//   <branch>--<site>.netlify.app          -> apex-support-branch-deploy   (except main--)
+//   anything else (custom domain, <site>.netlify.app, localhost) -> apex-support (production)
+// SUPPORT_STORE_NAME, if set, overrides this (e.g. per deploy context in Netlify).
+export function supportStoreName(env = process.env, hostname = '') {
   if (env.SUPPORT_STORE_NAME) return env.SUPPORT_STORE_NAME;
-  const context = env.CONTEXT || '';
-  if (!context || context === 'production') return STORE_NAME;
-  return `${STORE_NAME}-${context.replace(/[^a-z0-9-]/gi, '-')}`;
+  const host = String(hostname || '').toLowerCase().split(':')[0];
+  if (/^deploy-preview-\d+--/.test(host)) return `${STORE_NAME}-deploy-preview`;
+  const branch = host.match(/^([a-z0-9-]+)--[a-z0-9-]+\.netlify\.app$/);
+  if (branch && branch[1] !== 'main') return `${STORE_NAME}-branch-deploy`;
+  return STORE_NAME;
 }
 
-export async function createNetlifyStore(options = {}, env = process.env) {
+export async function createNetlifyStore(options = {}, env = process.env, hostname = '') {
   const { getStore } = await import('@netlify/blobs');
-  const store = getStore({ name: supportStoreName(env), consistency: 'strong', ...options });
+  const store = getStore({ name: supportStoreName(env, hostname), consistency: 'strong', ...options });
   return {
     kind: 'netlify',
     async getJSON(key) { return (await store.get(key, { type: 'json' })) ?? null; },
@@ -111,18 +116,21 @@ export async function createNetlifyStore(options = {}, env = process.env) {
   };
 }
 
-let cached;
-// Picks the store from the environment. SUPPORT_STORE=file|memory|netlify (default netlify).
-export async function getSupportStore(env = process.env) {
-  if (cached) return cached;
+const cache = new Map();
+// Returns the store for this request's hostname (see supportStoreName).
+export async function getSupportStore(env = process.env, hostname = '') {
   const kind = env.SUPPORT_STORE || 'netlify';
-  if (kind === 'memory') cached = createMemoryStore();
-  else if (kind === 'file') cached = createFileStore(env.SUPPORT_STORE_DIR || path.resolve('.support-data'));
+  const key = kind === 'netlify' ? `netlify:${supportStoreName(env, hostname)}` : kind;
+  if (cache.has(key)) return cache.get(key);
+  let store;
+  if (kind === 'memory') store = createMemoryStore();
+  else if (kind === 'file') store = createFileStore(env.SUPPORT_STORE_DIR || path.resolve('.support-data'));
   else {
     const opts = env.NETLIFY_SITE_ID && env.NETLIFY_AUTH_TOKEN && !env.NETLIFY_BLOBS_CONTEXT
       ? { siteID: env.NETLIFY_SITE_ID, token: env.NETLIFY_AUTH_TOKEN }
       : {};
-    cached = await createNetlifyStore(opts, env);
+    store = await createNetlifyStore(opts, env, hostname);
   }
-  return cached;
+  cache.set(key, store);
+  return store;
 }
